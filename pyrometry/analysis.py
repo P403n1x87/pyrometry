@@ -5,6 +5,7 @@ from itertools import chain
 import numpy as np
 
 from pyrometry.flamegraph import FlameGraph
+from pyrometry.stats import hotelling_paired_test
 from pyrometry.stats import hotelling_two_sample_test
 
 
@@ -12,7 +13,9 @@ def compare(
     x: t.List[FlameGraph],
     y: t.List[FlameGraph],
     threshold: t.Optional[float] = None,
+    paired: bool = False,
 ) -> t.Tuple[FlameGraph, float, float]:
+    """Compare two samples of flame graphs; paired compares x[i] with y[i]."""
     domain = list(set().union(*(_.supp() for _ in chain(x, y))))
 
     if threshold is not None:
@@ -21,10 +24,11 @@ def compare(
             c.update(_.supp())
         domain = sorted([k for k, v in c.items() if v >= threshold])
 
-    X = np.array([[f(v) for v in domain] for f in x], dtype=np.int32)
-    Y = np.array([[f(v) for v in domain] for f in y], dtype=np.int32)
+    X = np.array([[f(v) for v in domain] for f in x], dtype=np.float64)
+    Y = np.array([[f(v) for v in domain] for f in y], dtype=np.float64)
 
-    d, f, p, m = hotelling_two_sample_test(X, Y)
+    test = hotelling_paired_test if paired else hotelling_two_sample_test
+    d, f, p, m = test(X, Y)
 
     delta = FlameGraph({k: v for k, v, a in zip(domain, d, m) if v and a})
 
